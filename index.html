@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f2f5;
+            font-family: "HarmonyOS Sans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+            overflow: hidden;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .turntable-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+        }
+
+        #wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 50px;
+            z-index: 10;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+        /* 纯CSS画一个向下的指针 */
+        .pointer::after {
+            content: '';
+            display: block;
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ff4757;
+        }
+
+        .center-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            background: #fff;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #ff4757;
+            font-size: 14px;
+        }
+
+        .hint {
+            margin-top: 40px;
+            color: #666;
+            font-size: 16px;
+        }
+
+        /* 自定义弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            width: 70%;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            animation: popIn 0.3s ease;
+        }
+        .modal h2 { margin: 0 0 10px; color: #ff4757; }
+        .modal p { font-size: 18px; color: #333; margin: 10px 0; }
+        .modal button {
+            margin-top: 20px;
+            padding: 10px 30px;
+            background: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 16px;
+        }
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="turntable-container">
+        <!-- 指针移到最上面 -->
+        <div class="pointer"></div>
+        <canvas id="wheel" width="640" height="640"></canvas>
+        <div class="center-dot">GO</div>
+    </div>
+    <div class="hint" id="hint-text">长按屏幕3秒开始抽奖</div>
+
+    <!-- 自定义弹窗 -->
+    <div class="modal" id="result-modal">
+        <div class="modal-content">
+            <h2>🎉 抽奖结果 🎉</h2>
+            <p>恭喜抽中：<strong>Mr.乔治</strong></p>
+            <p>中奖金额：<strong style="color:red;font-size:24px;">15</strong></p>
+            <button onclick="closeModal()">开心收下</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const hintText = document.getElementById('hint-text');
+        const modal = document.getElementById('result-modal');
+        
+        // 奖品顺序：0:团长, 1:Mr.乔治, 2:丢人之剑, 3:ChatCPP
+        const prizes = ['团长', 'Mr.乔治', '丢人之剑', 'ChatCPP'];
+        const colors = ['#FFD8A8', '#B2F2BB', '#D0BFFF', '#A5D8FF'];
+        
+        const numPrizes = prizes.length;
+        const arcSize = (2 * Math.PI) / numPrizes; // 每个扇形弧度
+        let currentRotation = 0;
+
+        // 绘制转盘
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2;
+
+            for (let i = 0; i < numPrizes; i++) {
+                const angle = i * arcSize;
+                
+                ctx.beginPath();
+                ctx.fillStyle = colors[i];
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+                ctx.fill();
+
+                // 绘制文字
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#333";
+                ctx.font = "bold 40px 'HarmonyOS Sans', sans-serif";
+                ctx.fillText(prizes[i], radius - 50, 15);
+                ctx.restore();
+            }
+        }
+        drawWheel();
+
+        let pressTimer;
+        let isSpinning = false;
+
+        function startLottery() {
+            if (isSpinning) return;
+            isSpinning = true;
+            hintText.innerText = "好运流转中...";
+
+            // --- 核心作弊逻辑 ---
+            // 目标：Mr.乔治 (索引1)
+            // 每个扇形90度。索引1的范围是 90度~180度（在Canvas坐标系中，3点钟方向为0度，顺时针增加）。
+            // 指针在正上方（Canvas坐标系的270度位置）。
+            // 要让索引1（90~180度的扇形中心是135度）转到270度的位置。
+            // 需要旋转的角度 = 270 - 135 = 135度。
+            
+            const targetIndex = 1; // Mr.乔治
+            const sectorAngle = 360 / numPrizes; // 90度
+            const targetSectorCenter = targetIndex * sectorAngle + sectorAngle / 2; // 135度
+            
+            // 计算需要旋转多少度才能让目标扇区对准正上方(270度)
+            let rotateAngle = 270 - targetSectorCenter; // 135度
+            
+            // 加上多转的圈数（8圈）和当前的基础角度，保证每次都是正向旋转
+            const extraSpins = 360 * 8; 
+            // 修正负角度并加上当前累积角度，保证顺滑衔接
+            const finalRotate = currentRotation + extraSpins + (rotateAngle - (currentRotation % 360));
+            
+            currentRotation = finalRotate;
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                isSpinning = false;
+                modal.style.display = 'flex'; // 显示自定义弹窗
+                hintText.innerText = "长按屏幕3秒再次抽奖";
+            }, 4000);
+        }
+
+        function cancelLottery() {
+            if (!isSpinning) {
+                clearTimeout(pressTimer);
+                hintText.innerText = "已取消，请重新长按3秒";
+                if (navigator.vibrate) navigator.vibrate(50);
+            }
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        const handleStart = (e) => {
+            if (isSpinning) return;
+            e.preventDefault(); 
+            hintText.innerText = "蓄力中 1s...";
+            
+            setTimeout(() => { if(!isSpinning && pressTimer) hintText.innerText = "蓄力中 2s..."; }, 1000);
+            setTimeout(() => { if(!isSpinning && pressTimer) hintText.innerText = "准备发射..."; }, 2000);
+
+            pressTimer = setTimeout(() => {
+                startLottery();
+            }, 3000);
+        };
+
+        const handleEnd = () => {
+            cancelLottery();
+        };
+
+        document.body.addEventListener('touchstart', handleStart);
+        document.body.addEventListener('touchend', handleEnd);
+        document.body.addEventListener('mousedown', handleStart);
+        document.body.addEventListener('mouseup', handleEnd);
+        document.body.addEventListener('mouseleave', handleEnd);
+
+    </script>
+</body>
+</html>
